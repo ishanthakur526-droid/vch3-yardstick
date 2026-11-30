@@ -1,7 +1,9 @@
 # HANDOVER
 
-Last update: Mon 30 Nov 2026, IST. **v2.0 is released** (tag `v2.0` on `main`), and the v2 rebuild is complete. Phase 6,
-the private follow-up package for Lumino, is done and is kept outside this repo. Earlier releases:
+Last update: Mon 30 Nov 2026, IST. **v2.0.1 is released** (tag `v2.0.1` on `main`): v2.0 with every table and chart
+text readable in full (see "v2.0.1: no text cut off" below). The v2 rebuild is complete. Phase 6, the private follow-up
+package for Lumino, is done and is kept outside this repo. Earlier releases:
+- v2.0: v2.0-rc released unchanged.
 - Phase 5 (hardening, profiling, Opus security review #2): v2.0-rc.
 - Phase 4 (the Your data screen): v1.4.
 - Phase 3 (the actions, Opus review #1): v1.3.
@@ -16,7 +18,7 @@ carries its history and is where all work continues.
 - **Live app:** deployed by the owner from `main` on Streamlit Community Cloud. v2.0-rc was checked live on Mon 30 Nov:
   every section, on both projects, at desktop and phone width. v2.0 was checked again after its redeploy. The address
   is not written here: for now it goes to Rohit only.
-- **Tests:** 229, all green locally (real-project tests included); the real-project tests skip in CI.
+- **Tests:** 253, all green locally (real-project tests included); the real-project tests skip in CI.
 - **What v2.0 is:** v2.0-rc, released unchanged. The code is the same; the README gained a versions list.
 - **What v2.0-rc adds:** hardening (see "Phase 5, as built" below): every name from data shown as text, upload and
   bundle limits that a hostile file cannot get past, an upload's results kept in that visitor's session only, every
@@ -262,6 +264,28 @@ python tools/make_bundle.py <folder with the csv files> --meta <meta.json> --sec
 - Nothing more is planned in code; the next step depends on Lumino's reply. The natural follow-ons are:
   - matching closing-store surplus across projects (the portfolio stretch in the plan);
   - a read-only ERP extract feeding **Your data**.
+
+## v2.0.1: no text cut off
+- **Why text was cut** (Streamlit 1.67's grid, read from its frontend): a column is sized from its first rows only and
+  never wider than 500 px by itself (a drag-resize stops at 1000 px); a cell is cut at the column's edge, in fullscreen
+  too; text wraps only when `row_height` is above 64 px, and wrapped text is centred in the row. Our own `short_item()`
+  also cut names at 22 to 60 characters before the grid saw them.
+- **The fix:** `ui/common.py` `fit(df, wrap=None, config=None)` returns `column_config` and `row_height` for
+  `st.dataframe` / `st.data_editor`. It measures every row of every text column (glyph widths of the grid's font,
+  14px Source Sans, measured in the browser), gives a column the grid would cut the width it needs, and wraps one
+  wider than 320 px (or its width in `wrap`), with rows tall enough for the most lines. Short tables are unchanged.
+  Every table on every screen goes through it; per-table `wrap` widths keep the wide ones inside a laptop screen.
+- **Names in full** in table cells, banners, the "Judged children" tile (wraps, `WRAP_VALUE_CSS`) and the pickers.
+  `short_item` is left only for the "What is stuck" headers (the full name is the header's tooltip) and the plan
+  workbook's title.
+- **Charts** (`core/charts.py`): hovers show whole series names (`hoverlabel.namelength = -1`), months as "Nov 2024"
+  and quantities as "30,295"; the waterfall has a hover with each step's full name; a long child name in the set
+  chart's axis title wraps.
+- **Tests:** `tests/test_tables.py` checks `fit` and, on every screen of both projects, that no text column is left to
+  be cut and no name ends in "…".
+- **Known:** on a phone every wide table scrolls sideways (as before), and Plan it's 10-column "All items" table needs a
+  little sideways scrolling on a laptop too. On a phone the toolbar of the table under the Home chart covers part of
+  the chart's step labels (as in v2.0); the table and the hover give the full step names.
 
 ## Known quirks
 - Streamlit `AppTest` cannot drive file uploads. Inject a dataset with `at.session_state["custom_ds"] = ds`, then

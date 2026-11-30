@@ -86,6 +86,7 @@ pytest
 
 ## Versions
 Tagged on `main`, newest first:
+- `v2.0.1` (Dec 2026): every text in a table or chart can be read in full. Long names and reasons wrap instead of being cut off, and chart hovers show whole names.
 - `v2.0` (Dec 2026): the release. It carries everything below.
 - `v2.0-rc`: hardening, the speed of every screen measured, and a second outside review (security).
 - `v1.4`: the **Your data** screen.
