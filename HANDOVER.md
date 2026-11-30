@@ -1,8 +1,10 @@
 # HANDOVER
 
-Last update: Fri 27 Nov 2026, IST. Phase 5 of the v2 rebuild (hardening, profiling, Opus security review #2) is done
-and released as **v2.0-rc** (on `main`). Phase 4 (the Your data screen) was v1.4; Phase 3 (the actions, Opus review #1)
-was v1.3. Next: Phase 6, the private follow-up package (outside this repo), then v2.0.
+Last update: Mon 30 Nov 2026, IST. **v2.0 is released** (tag `v2.0` on `main`), and the v2 rebuild is complete. Phase 6,
+the private follow-up package for Lumino, is done and is kept outside this repo. Earlier releases:
+- Phase 5 (hardening, profiling, Opus security review #2): v2.0-rc.
+- Phase 4 (the Your data screen): v1.4.
+- Phase 3 (the actions, Opus review #1): v1.3.
 
 The day-one hackathon build is preserved at tag `vch3-submission` (commit e1da49c) and in the frozen repo
 `ishanthakur526-droid/vch3-yardstick`. **Never push to that repo.** This repo (`ishanthakur526-droid/yardstick`)
@@ -11,10 +13,11 @@ carries its history and is where all work continues.
 ## Where things stand
 - **Branches:** work on `dev`, push often (CI runs ruff + pytest on Python 3.12 on every push). Fast-forward `main`
   only at the end of a green phase and tag it (`v1.1`, `v1.2`, ...). The Streamlit app deploys from `main`.
-- **Live app:** deployed by the owner from `main` (v2.0-rc) on Streamlit Community Cloud, and checked live on Mon 30 Nov.
-  Every section loads on both projects, at desktop and at phone width. The address is not written here: for now it
-  goes to Rohit only.
+- **Live app:** deployed by the owner from `main` on Streamlit Community Cloud. v2.0-rc was checked live on Mon 30 Nov:
+  every section, on both projects, at desktop and phone width. v2.0 was checked again after its redeploy. The address
+  is not written here: for now it goes to Rohit only.
 - **Tests:** 229, all green locally (real-project tests included); the real-project tests skip in CI.
+- **What v2.0 is:** v2.0-rc, released unchanged. The code is the same; the README gained a versions list.
 - **What v2.0-rc adds:** hardening (see "Phase 5, as built" below): every name from data shown as text, upload and
   bundle limits that a hostile file cannot get past, an upload's results kept in that visitor's session only, every
   dependency locked, and the speed of every screen measured.
@@ -247,9 +250,18 @@ python tools/make_bundle.py <folder with the csv files> --meta <meta.json> --sec
   history), no cross-session path (fingerprint keys, nothing mutates the shared datasets, Streamlit clamps widget
   values), deferred downloads fail with a generic error.
 
+## Phase 6 (v2.0): the follow-up package, outside this repo
+- The package for Lumino is private and kept outside the repo: a one-page project readout, a 90-day plan, a video script
+  and a message. **Nothing from it belongs in this repo.**
+- Its rupee figures come from published UP discom rates. Neither the rates nor the figures are in the repo.
+- Its numbers come from a script outside the repo. The script calls `core/` on the local bundle with the app's defaults.
+  If a change to `core/` moves a pinned result, the package's numbers move too: rerun the script before anything is
+  sent again.
+
 ## Next
-- **Phase 6: the private follow-up package** for Rohit, in `F:\ClacuttaAIClub_Hackathon\followup\`, never in this
-  repo (see the plan's Phase 6 list), then the v2.0 release.
+- Nothing more is planned in code; the next step depends on Lumino's reply. The natural follow-ons are:
+  - matching closing-store surplus across projects (the portfolio stretch in the plan);
+  - a read-only ERP extract feeding **Your data**.
 
 ## Known quirks
 - Streamlit `AppTest` cannot drive file uploads. Inject a dataset with `at.session_state["custom_ds"] = ds`, then

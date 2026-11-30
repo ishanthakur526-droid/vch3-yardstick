@@ -84,5 +84,15 @@ streamlit run app.py
 pytest
 ```
 
+## Versions
+Tagged on `main`, newest first:
+- `v2.0` (Dec 2026): the release. It carries everything below.
+- `v2.0-rc`: hardening, the speed of every screen measured, and a second outside review (security).
+- `v1.4`: the **Your data** screen.
+- `v1.3`: the actions: weekly action pack, BOM fix sheet, contractor holdings, rupees from the visitor's rates, and the set-driven bake-off. It also had the first outside review (the lever maths).
+- `v1.2`: the two levers and the new Home.
+- `v1.1`: the day-one screens, working on any project's data.
+- `vch3-submission`: the build from the hackathon day (21 Nov 2026).
+
 ## Licence
 Copyright © 2026 Ishan Thakur. All rights reserved. The code is public to read; using, copying or deploying it needs written permission.
