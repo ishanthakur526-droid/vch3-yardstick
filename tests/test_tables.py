@@ -18,11 +18,13 @@ from ui.common import AUTO_MAX, CELL_PAD, FIRST_ROWS, HEADER_EXTRA, WRAP_AT, fit
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 SECTIONS = ["Home", "See it", "Plan it", "Requisition", "Match the sets", "About the data", "Your data"]
-LONG_NAME = "Three phase Glass Fiber Reinforced (SMC) Pole top distribution box with clamps (40x3 mm)nut & bolts"
+# Made-up names and numbers, as long as the longest a real project has
+LONG_NAME = "Three phase pole-top distribution box (made-up name) with glass fibre body, clamps, nuts and bolts"
 REASON = (
-    "Cover for 3 months of forecast demand plus a safety margin is 826 KM; the godowns hold 386 KM and 0 KM is already "
-    "on order. Contractors hold 302 KM beyond their cover, counted first. Room left under the cap: 2.49 KM."
+    "Cover for 3 months of forecast demand plus a safety margin is 500 KM; the godowns hold 300 KM and 0 KM is already "
+    "on order. Contractors hold 200 KM beyond their cover, counted first. Room left under the cap: 9.99 KM."
 )
+LONG_CHILD = "TWO-HOLE ALUMINIUM LUGS (MADE-UP) WITH WASHERS AND NUTS"
 
 
 def width_of(cfg: dict, col: str) -> int | None:
@@ -31,12 +33,10 @@ def width_of(cfg: dict, col: str) -> int | None:
 
 
 def test_widths_match_the_browser():
-    # measured in the browser with canvas measureText, 14px Source Sans: 652.4 px
-    sentence = (
-        "Farrukhabad has 0.14 KG and needs about 1,683 KG this month; Etawah holds more than its own lead-time need."
-    )
-    assert 645 < text_px(sentence) < 665
-    assert text_px("HOT DIP GALVANIZED HEX BOLTS & NUTS WITH WASHER") == pytest.approx(325, rel=0.02)
+    # measured in the browser with canvas measureText, 14px Source Sans: 593.1 px and 263.1 px
+    sentence = "North has 0.14 KG and needs about 1,683 KG this month; East holds more than its own lead-time need."
+    assert text_px(sentence) == pytest.approx(593.1, rel=0.01)
+    assert text_px("SINGLE PHASE POLE-TOP DISTRIBUTION BOX") == pytest.approx(263.1, rel=0.01)
 
 
 def test_wrapping_counts_lines():
@@ -158,7 +158,6 @@ def test_a_long_child_name_wraps_in_the_set_chart_title():
     account = pd.DataFrame({"godown": ["NAGAR", "NAGAR"], "month": ["2024-01", "2024-02"], "off": [0.1, -0.2]})
     short = charts.set_account(account, "EYE HOOK", 0.15, 0.3).layout.yaxis.title.text
     assert short == "EYE HOOK: ahead (+) or behind (−) the parents"  # as it was
-    long = charts.set_account(account, "HOT DIP GALVANIZED HEX BOLTS & NUTS WITH WASHER", 0.15, 0.3)
-    title = long.layout.yaxis.title.text
-    assert "<br>" in title and "HOT DIP GALVANIZED HEX BOLTS &amp;" in title and "WASHER" in title
+    title = charts.set_account(account, LONG_CHILD + " & CO", 0.15, 0.3).layout.yaxis.title.text
+    assert "<br>" in title and "TWO-HOLE ALUMINIUM LUGS" in title and "&amp; CO" in title  # whole, escaped
     assert all(len(line) <= 34 for line in title.replace("&amp;", "&").split("<br>"))
