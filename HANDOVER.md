@@ -11,7 +11,9 @@ carries its history and is where all work continues.
 ## Where things stand
 - **Branches:** work on `dev`, push often (CI runs ruff + pytest on Python 3.12 on every push). Fast-forward `main`
   only at the end of a green phase and tag it (`v1.1`, `v1.2`, ...). The Streamlit app deploys from `main`.
-- **Live app:** not yet deployed from this repo (the owner deploys it; see "Deploy" below).
+- **Live app:** deployed by the owner from `main` (v2.0-rc) on Streamlit Community Cloud, and checked live on Mon 30 Nov.
+  Every section loads on both projects, at desktop and at phone width. The address is not written here: for now it
+  goes to Rohit only.
 - **Tests:** 229, all green locally (real-project tests included); the real-project tests skip in CI.
 - **What v2.0-rc adds:** hardening (see "Phase 5, as built" below): every name from data shown as text, upload and
   bundle limits that a hostile file cannot get past, an upload's results kept in that visitor's session only, every
