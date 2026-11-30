@@ -10,7 +10,7 @@ from core.dataset import Dataset
 from core.fmt import indian, month_label, short_item
 from core.planner import DEFAULT_COVER_WEEKS, MAX_SHORTAGE_SHARE, Settings, counts
 from core.safe import csv_bytes, file_part, md
-from ui.common import XLSX, lever_rows_table, number_columns, tiles
+from ui.common import XLSX, fit, lever_rows_table, number_columns, tiles
 from ui.state import k, planner_limits, run_all, run_levers, run_replay
 
 
@@ -28,7 +28,7 @@ def render(ds: Dataset) -> None:
         "Item",
         codes,
         index=codes.index(cfg.anchor_code) if cfg.anchor_code in codes else 0,
-        format_func=lambda c: f"{short_item(names[c])}  ·  {ledger.unit(c)}",
+        format_func=lambda c: f"{names[c]}  ·  {ledger.unit(c)}",
         key=k("plan_item"),
     )
     low, high, start = planner_limits(ds)
@@ -92,7 +92,8 @@ def render(ds: Dataset) -> None:
                     "Worst shortage (share of use)": f"{d['short'].max():.1%}",
                 }
             )
-        st.dataframe(pd.DataFrame(trade), hide_index=True)
+        trade_table = pd.DataFrame(trade)
+        st.dataframe(trade_table, hide_index=True, **fit(trade_table))
         st.caption(
             "A plan that orders exactly the forecast runs short in every month that comes in above it, and use varies "
             "from month to month. The safety margin pays for that. When the quantity is fixed by a bill of quantities "
@@ -215,7 +216,7 @@ def render(ds: Dataset) -> None:
             "Plan: could not supply": r.monthly["plan_shortage"],
         }
     )
-    st.dataframe(table, hide_index=True, column_config=number_columns(table, dec), height=360)
+    st.dataframe(table, hide_index=True, height=360, **fit(table, config=number_columns(table, dec)))
     st.download_button(
         "Download the replay (CSV)",
         csv_bytes(table),
@@ -232,23 +233,21 @@ def render(ds: Dataset) -> None:
         f"On those, the median cut in average idle stock is **{median_cut:.0%}**."
     )
     board = everything.sort_values("cut", ascending=False)
-    st.dataframe(
-        pd.DataFrame(
-            {
-                "Item": board["item"],
-                "Unit": board["unit"],
-                "Lead time (days)": board["lead_days"],
-                "Idle really (avg)": [indian(v) for v in board["avg_real"]],
-                "Idle with planner (avg)": [indian(v) for v in board["avg_plan"]],
-                "Cut": [f"{v:.0%}" for v in board["cut"]],
-                "Peak really": [indian(v) for v in board["peak_real"]],
-                "Peak with planner": [indian(v) for v in board["peak_plan"]],
-                "Short": [f"{v:.1%}" for v in board["short"]],
-                "Counts?": ["Yes" if c else "No: ran short" for c in board["counts"]],
-            }
-        ),
-        hide_index=True,
+    board_table = pd.DataFrame(
+        {
+            "Item": board["item"],
+            "Unit": board["unit"],
+            "Lead time (days)": board["lead_days"],
+            "Idle really (avg)": [indian(v) for v in board["avg_real"]],
+            "Idle with planner (avg)": [indian(v) for v in board["avg_plan"]],
+            "Cut": [f"{v:.0%}" for v in board["cut"]],
+            "Peak really": [indian(v) for v in board["peak_real"]],
+            "Peak with planner": [indian(v) for v in board["peak_plan"]],
+            "Short": [f"{v:.1%}" for v in board["short"]],
+            "Counts?": ["Yes" if c else "No: ran short" for c in board["counts"]],
+        }
     )
+    st.dataframe(board_table, hide_index=True, **fit(board_table, wrap={"Item": 260}))
 
     _levers(ds, code, takeover, window, safety, cover, capped)
     _forecast_check(everything, window)
@@ -282,7 +281,8 @@ def _levers(ds: Dataset, code: str, takeover: int, window: int, safety: float, c
     ledger, fp = ds.ledger, ds.fingerprint
     st.subheader("What each lever is worth")
     tables = run_levers(fp, ds, takeover, window, safety, cover, capped)
-    st.dataframe(lever_rows_table(tables[code], ledger.decimals(code)), hide_index=True)
+    lever_table = lever_rows_table(tables[code], ledger.decimals(code))
+    st.dataframe(lever_table, hide_index=True, **fit(lever_table))
     p = levers.portfolio(tables)
     parts = []
     for i, (lab, a, b, m) in enumerate(zip(p["label"], p["items_counting"], p["items"], p["median_cut"])):
@@ -311,19 +311,17 @@ def _forecast_check(everything: pd.DataFrame, window: int) -> None:
         f"of the last 3 and last {window} months' average, so one quiet month does not starve the site. With that "
         f"cushion the site was fully supplied in **{served} of {scored}** item-months ({served / max(scored, 1):.0%})."
     )
-    st.dataframe(
-        pd.DataFrame(
-            {
-                "Item": fc["item"],
-                "Unit": fc["unit"],
-                "Months an order covers": fc["span"],
-                "Forecast off by (share of real use)": [f"{v:.0%}" for v in fc["forecast_error"]],
-                "Runs": [f"{'high' if b > 0 else 'low'} by {abs(b):.0%}" for b in fc["forecast_bias"]],
-                "Months fully supplied": [f"{a} of {b}" for a, b in zip(fc["months_served"], fc["eval_months"])],
-            }
-        ),
-        hide_index=True,
+    fc_table = pd.DataFrame(
+        {
+            "Item": fc["item"],
+            "Unit": fc["unit"],
+            "Months an order covers": fc["span"],
+            "Forecast off by (share of real use)": [f"{v:.0%}" for v in fc["forecast_error"]],
+            "Runs": [f"{'high' if b > 0 else 'low'} by {abs(b):.0%}" for b in fc["forecast_bias"]],
+            "Months fully supplied": [f"{a} of {b}" for a, b in zip(fc["months_served"], fc["eval_months"])],
+        }
     )
+    st.dataframe(fc_table, hide_index=True, **fit(fc_table))
     st.caption(
         "Use on a construction project comes in lumps, so no forecast is exact month by month. The test that matters "
         "is the last column: the plan re-forecasts every month, and the site did not run short."

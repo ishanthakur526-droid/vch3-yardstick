@@ -10,11 +10,11 @@ import streamlit as st
 from core import charts, holdings, levers, money
 from core import pack as weekly
 from core.dataset import Dataset
-from core.fmt import indian, month_label, short_item
+from core.fmt import indian, month_label
 from core.misses import closing_store, contractor_stock, contractor_stock_all, ratio_gaps
 from core.planner import DEFAULT_COVER_WEEKS, MAX_SHORTAGE_SHARE, Settings
 from core.safe import csv_bytes, md
-from ui.common import XLSX, lever_rows_table
+from ui.common import XLSX, fit, lever_rows_table, table_height
 from ui.state import k, planner_limits, run_calibration, run_levers, run_week
 
 
@@ -37,7 +37,7 @@ def render(ds: Dataset) -> None:
         "Item",
         codes,
         index=codes.index(anchor),
-        format_func=lambda c: f"{short_item(names[c])}  ·  {ledger.unit(c)}",
+        format_func=lambda c: f"{names[c]}  ·  {ledger.unit(c)}",
         key=k("home_item"),
     )
     weeks = c2.slider(
@@ -61,9 +61,10 @@ def render(ds: Dataset) -> None:
     if cap_source == "stand-in":
         rows = rows.assign(label=rows["label"].str.replace("+ BOQ cap", "+ BOQ cap (stand-in)", regex=False))
 
-    _headline(rows, unit, dec, short_item(names[code], 60))
+    _headline(rows, unit, dec, names[code])
     st.plotly_chart(charts.lever_waterfall(rows, unit, dec), config={"displayModeBar": False})
-    st.dataframe(lever_rows_table(rows, dec), hide_index=True)
+    lever_table = lever_rows_table(rows, dec)
+    st.dataframe(lever_table, hide_index=True, **fit(lever_table))
     if cap_source == "stand-in":
         st.caption(
             f"This project's data has no bill of quantities, so what it really bought "
@@ -125,19 +126,17 @@ def _how_waterfall(weeks: int, base: Settings) -> None:
 
 def _portfolio(tables: dict[str, pd.DataFrame]) -> None:
     p = levers.portfolio(tables)
-    st.dataframe(
-        pd.DataFrame(
-            {
-                "Step": p["label"],
-                "Items whose saving counts": [f"{a} of {b}" for a, b in zip(p["items_counting"], p["items"])],
-                "Median cut in average idle (those items)": [
-                    "–" if i == 0 or math.isnan(v) else f"{v:.0%}" for i, v in enumerate(p["median_cut"])
-                ],
-                "Worst shortage": ["–" if i == 0 else f"{v:.1%}" for i, v in enumerate(p["worst_shortage"])],
-            }
-        ),
-        hide_index=True,
+    table = pd.DataFrame(
+        {
+            "Step": p["label"],
+            "Items whose saving counts": [f"{a} of {b}" for a, b in zip(p["items_counting"], p["items"])],
+            "Median cut in average idle (those items)": [
+                "–" if i == 0 or math.isnan(v) else f"{v:.0%}" for i, v in enumerate(p["median_cut"])
+            ],
+            "Worst shortage": ["–" if i == 0 else f"{v:.1%}" for i, v in enumerate(p["worst_shortage"])],
+        }
     )
+    st.dataframe(table, hide_index=True, **fit(table))
     st.caption(
         f"Each item is replayed on its own, with the same levers. Units differ, so quantities are not added across items: "
         f"the table counts the items whose plan left no more than {MAX_SHORTAGE_SHARE:.0%} of demand unsupplied, and "
@@ -182,7 +181,7 @@ def _misses(ds: Dataset, anchor: str) -> None:
             text = f"**{gaps['disagree']} of {gaps['pairs']}** stated ratios disagree with what the site used."
             if w:
                 text += (
-                    f" Furthest off: {md(short_item(w['child_name'], 40))} per {md(short_item(w['parent_name'], 40))}: "
+                    f" Furthest off: {md(w['child_name'])} per {md(w['parent_name'])}: "
                     f"the file says {w['stated']:g}, the site used about {w['observed']:.2f} ({w['factor']:.0f}×)."
                 )
             if gaps["unit_suspect"]:
@@ -214,7 +213,7 @@ def _misses(ds: Dataset, anchor: str) -> None:
             if top is not None:
                 text += (
                     f" {len(sent)} of {len(cl)} items were sent there, up to {top['share']:.0%} of what was received "
-                    f"({md(short_item(ledger.item_name(top['item_code']), 40))})."
+                    f"({md(ledger.item_name(top['item_code']))})."
                 )
             st.markdown(text)
             st.caption(
@@ -234,7 +233,7 @@ def _rupees(ds: Dataset, tables: dict[str, pd.DataFrame], code: str) -> tuple[di
         base = pd.DataFrame(
             {
                 "code": ledger.items["item_code"],
-                "Item": ledger.items["item_name"].map(lambda s: short_item(s, 48)),
+                "Item": ledger.items["item_name"],
                 "Unit": ledger.items["unit"],
                 "Rate (₹ per unit)": [None] * len(ledger.items),
             }
@@ -244,10 +243,13 @@ def _rupees(ds: Dataset, tables: dict[str, pd.DataFrame], code: str) -> tuple[di
             key=k("home_rates"),
             hide_index=True,
             disabled=["code", "Item", "Unit"],
-            column_config={
-                "code": None,
-                "Rate (₹ per unit)": st.column_config.NumberColumn(min_value=0.0, format="%.2f"),
-            },
+            **fit(
+                base,
+                config={
+                    "code": None,
+                    "Rate (₹ per unit)": st.column_config.NumberColumn(min_value=0.0, format="%.2f"),
+                },
+            ),
         )
         annual = (
             st.number_input(
@@ -266,39 +268,33 @@ def _rupees(ds: Dataset, tables: dict[str, pd.DataFrame], code: str) -> tuple[di
             return {}, annual
         if code in rates:
             v = money.item_value(tables[code], rates[code], annual)
-            st.markdown(f"**{md(short_item(ledger.item_name(code), 60))}** at your rate:")
-            st.dataframe(
-                pd.DataFrame(
-                    {
-                        "Step": v["label"],
-                        "Average idle value": v["idle_value"].map(money.rupees),
-                        "Carrying cost a year": v["carrying"].map(money.rupees),
-                        "Saving a year vs actual": [
-                            "–" if i == 0 else money.rupees(x) for i, x in enumerate(v["saving"])
-                        ],
-                        "Counts?": [
-                            "–" if i == 0 else ("Yes" if c else "No: ran short") for i, c in enumerate(v["counts"])
-                        ],
-                    }
-                ),
-                hide_index=True,
+            st.markdown(f"**{md(ledger.item_name(code))}** at your rate:")
+            at_rate = pd.DataFrame(
+                {
+                    "Step": v["label"],
+                    "Average idle value": v["idle_value"].map(money.rupees),
+                    "Carrying cost a year": v["carrying"].map(money.rupees),
+                    "Saving a year vs actual": ["–" if i == 0 else money.rupees(x) for i, x in enumerate(v["saving"])],
+                    "Counts?": [
+                        "–" if i == 0 else ("Yes" if c else "No: ran short") for i, c in enumerate(v["counts"])
+                    ],
+                }
             )
+            st.dataframe(at_rate, hide_index=True, **fit(at_rate))
         p = money.portfolio(tables, rates, annual)
         st.markdown(f"**All {plural(int(p['items_priced'].iloc[0]), 'priced item')}:**")
-        st.dataframe(
-            pd.DataFrame(
-                {
-                    "Step": p["label"],
-                    "Average idle value": p["idle_value"].map(money.rupees),
-                    "Carrying cost a year": p["carrying"].map(money.rupees),
-                    "Saving a year that counts": [
-                        "–" if i == 0 else money.rupees(x) for i, x in enumerate(p["saving_counts"])
-                    ],
-                    "Items that count": [f"{a} of {b}" for a, b in zip(p["items_counting"], p["items_priced"])],
-                }
-            ),
-            hide_index=True,
+        priced = pd.DataFrame(
+            {
+                "Step": p["label"],
+                "Average idle value": p["idle_value"].map(money.rupees),
+                "Carrying cost a year": p["carrying"].map(money.rupees),
+                "Saving a year that counts": [
+                    "–" if i == 0 else money.rupees(x) for i, x in enumerate(p["saving_counts"])
+                ],
+                "Items that count": [f"{a} of {b}" for a, b in zip(p["items_counting"], p["items_priced"])],
+            }
         )
+        st.dataframe(priced, hide_index=True, **fit(priced))
         st.caption(
             "How: average idle stock (godowns and contractors, over the scored months) × your rate; carrying cost = that "
             f"× {annual:.1%} a year (cost of capital only: storage, theft and damage would add to it). The saving a year "
@@ -341,7 +337,7 @@ def _monday(
     decimals = dict(zip(ledger.items["item_code"], ledger.items["decimals"]))
     show = pd.DataFrame(
         {
-            "Item": week["item"].map(lambda s: short_item(s, 48)),
+            "Item": week["item"],
             "Action": week["kind"],
             "Quantity": [
                 f"{indian(q, int(decimals[c]))} {u}" for q, c, u in zip(week["qty"], week["item_code"], week["unit"])
@@ -350,7 +346,8 @@ def _monday(
             "Why": week["why"],
         }
     )
-    st.dataframe(show, hide_index=True, height=min(420, 38 + 35 * len(show)))
+    shape = fit(show, wrap={"Item": 250, "Detail": 190, "Why": 430})  # fits a laptop screen without scrolling sideways
+    st.dataframe(show, hide_index=True, height=table_height(len(show), shape["row_height"], 520), **shape)
     settings = Settings(takeover=takeover, cover_weeks=weeks, capped=boq_cap)
 
     def pack_bytes() -> bytes:  # built only when the button is clicked
@@ -391,9 +388,7 @@ def _monday(
 
 def _holdings(ds: Dataset, code: str, takeover: int, weeks: float) -> None:
     ledger = ds.ledger
-    with st.expander(
-        f"Contractor holdings against the {weeks:g}-week rule: {md(short_item(ledger.item_name(code), 48))}"
-    ):
+    with st.expander(f"Contractor holdings against the {weeks:g}-week rule: {md(ledger.item_name(code))}"):
         s = holdings.series(ledger, code, Settings(takeover=takeover, cover_weeks=weeks))
         chart = pd.DataFrame(
             {"With contractors": s["held"].to_numpy(), "The rule allows": s["allowed"].to_numpy()},

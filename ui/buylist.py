@@ -8,9 +8,9 @@ import streamlit as st
 from core import export
 from core import requisition as reqs
 from core.dataset import Dataset
-from core.fmt import month_label, short_item
+from core.fmt import month_label
 from core.safe import csv_bytes, md
-from ui.common import XLSX, qty
+from ui.common import XLSX, fit, qty
 from ui.state import k
 
 
@@ -73,7 +73,7 @@ def render(ds: Dataset) -> None:
     ):
         grid = pd.DataFrame(
             {
-                "Item": [short_item(names[c]) for c in codes],
+                "Item": [names[c] for c in codes],
                 "Unit": [ledger.unit(c) for c in codes],
                 "BOQ quantity": [None] * len(codes),
             }
@@ -83,11 +83,14 @@ def render(ds: Dataset) -> None:
             hide_index=True,
             disabled=["Item", "Unit"],
             key=k("boq_lines"),
-            column_config={
-                "BOQ quantity": st.column_config.NumberColumn(
-                    min_value=0, help="Leave empty when the BOQ has no such line."
-                )
-            },
+            **fit(
+                grid,
+                config={
+                    "BOQ quantity": st.column_config.NumberColumn(
+                        min_value=0, help="Leave empty when the BOQ has no such line."
+                    )
+                },
+            ),
         )
         sheet = st.file_uploader(
             "…or upload the BOQ (CSV or Excel with an item column and a quantity column)",
@@ -222,7 +225,7 @@ def _show(req, ledger, stock_label: str, days_left: int, handoff: int, source: s
 
         st.warning(
             "**Cannot arrive in time:** "
-            + "; ".join(f"{md(short_item(r_.item, 80))}: {why(r_)}" for r_ in late.itertuples())
+            + "; ".join(f"{md(r_.item)}: {why(r_)}" for r_ in late.itertuples())
             + f". Only {days_left} days are left. Ask the vendor to expedite, or move stock between godowns."
         )
     elif len(soon):
@@ -235,28 +238,26 @@ def _show(req, ledger, stock_label: str, days_left: int, handoff: int, source: s
                 if handoff
                 else f"The first order has to go out by **{when:%d %b}**"
             )
-            + f", for {md(short_item(first['item'], 80))}."
+            + f", for {md(first['item'])}."
         )
     else:
         st.success("The stores already cover this BOQ. Nothing to buy.")
 
     ln = req.lines
     dec = {c: ledger.decimals(c) for c in ln["item_code"]}
-    st.dataframe(
-        pd.DataFrame(
-            {
-                "Item": [short_item(i, 46) for i in ln["item"]],
-                "Unit": ln["unit"],
-                "Needed": [qty(v, dec[c]) for v, c in zip(ln["needed"], ln["item_code"])],
-                "Where the number comes from": ln["source"],
-                f"In stock ({stock_label})": [qty(v, dec[c]) for v, c in zip(ln["on_hand"], ln["item_code"])],
-                "To buy": [qty(v, dec[c]) if v > 0 else "–" for v, c in zip(ln["buy"], ln["item_code"])],
-                "Left in stock after": [qty(v, dec[c]) for v, c in zip(ln["left_over"], ln["item_code"])],
-                "Order by / status": ln["status"],
-            }
-        ),
-        hide_index=True,
+    buy = pd.DataFrame(
+        {
+            "Item": ln["item"],
+            "Unit": ln["unit"],
+            "Needed": [qty(v, dec[c]) for v, c in zip(ln["needed"], ln["item_code"])],
+            "Where the number comes from": ln["source"],
+            f"In stock ({stock_label})": [qty(v, dec[c]) for v, c in zip(ln["on_hand"], ln["item_code"])],
+            "To buy": [qty(v, dec[c]) if v > 0 else "–" for v, c in zip(ln["buy"], ln["item_code"])],
+            "Left in stock after": [qty(v, dec[c]) for v, c in zip(ln["left_over"], ln["item_code"])],
+            "Order by / status": ln["status"],
+        }
     )
+    st.dataframe(buy, hide_index=True, **fit(buy, wrap={"Item": 240, "Order by / status": 150}))
 
     derived = ln[ln["at_file"].notna()]
     if len(derived):
@@ -265,22 +266,20 @@ def _show(req, ledger, stock_label: str, days_left: int, handoff: int, source: s
             "Parts that come with a set are worked out from the parent's quantity. The master data file and what the "
             "site really used often differ, so both are shown. The BOQ line, when there is one, always wins."
         )
-        st.dataframe(
-            pd.DataFrame(
-                {
-                    "Item": [short_item(i, 46) for i in derived["item"]],
-                    "Unit": derived["unit"],
-                    "Needed at the file's ratio": [
-                        qty(v, dec[c]) for v, c in zip(derived["at_file"], derived["item_code"])
-                    ],
-                    "Needed at the site's ratio": [
-                        qty(v, dec[c]) for v, c in zip(derived["at_site"], derived["item_code"])
-                    ],
-                    "What it says": derived["check"],
-                }
-            ),
-            hide_index=True,
+        both = pd.DataFrame(
+            {
+                "Item": derived["item"],
+                "Unit": derived["unit"],
+                "Needed at the file's ratio": [
+                    qty(v, dec[c]) for v, c in zip(derived["at_file"], derived["item_code"])
+                ],
+                "Needed at the site's ratio": [
+                    qty(v, dec[c]) for v, c in zip(derived["at_site"], derived["item_code"])
+                ],
+                "What it says": derived["check"],
+            }
         )
+        st.dataframe(both, hide_index=True, **fit(both))
 
     st.download_button(
         "Download the buy list (Excel)",

@@ -11,7 +11,7 @@ from core import sets as setcheck
 from core.dataset import Dataset
 from core.fmt import indian, month_label, short_item
 from core.safe import csv_bytes, file_part, md
-from ui.common import XLSX
+from ui.common import WRAP_VALUE_CSS, XLSX, fit, table_height
 from ui.state import k, planner_limits, run_bakeoff, run_balance, run_calibration
 
 
@@ -35,8 +35,8 @@ def render(ds: Dataset) -> None:
     (st.success if n_agree == n_pairs else st.warning)(message)
     ratio_table = pd.DataFrame(
         {
-            "Set": cal["parent_name"].map(lambda n: short_item(n, 34)),
-            "Child": cal["child_name"].map(lambda n: short_item(n, 40)),
+            "Set": cal["parent_name"],
+            "Child": cal["child_name"],
             "Unit": cal["child_unit"],
             "Ratio as given": [f"{v:g}" for v in cal["stated"]],
             "Ratio from real use": [f"{v:.4g}" for v in cal["observed"]],
@@ -49,7 +49,7 @@ def render(ds: Dataset) -> None:
             ],
         }
     )
-    st.dataframe(ratio_table, hide_index=True)
+    st.dataframe(ratio_table, hide_index=True, **fit(ratio_table, wrap={"Set": 236, "Child": 160}))
     st.caption(
         "'Off by' says how far the stated ratio is from real use. 'Follows its parent' is how closely a child's monthly "
         "use tracks its parent's: only a child that tracks closely (0.8 or more) can be judged set by set."
@@ -60,7 +60,7 @@ def render(ds: Dataset) -> None:
     parents = list(dict.fromkeys(cal["parent_code"]))
     pnames = dict(zip(cal["parent_code"], cal["parent_name"]))
     c1, c2, c3 = st.columns([3, 2, 2])
-    parent = c1.selectbox("Set", parents, format_func=lambda p: short_item(pnames[p], 60), key=k("set_parent"))
+    parent = c1.selectbox("Set", parents, format_func=pnames.get, key=k("set_parent"))
     basis_label = c2.radio("Ratio to use", ["From real use", "As the file gives it"], key=k("set_basis"))
     loose = c3.checkbox(
         "Also judge loosely paired items",
@@ -103,6 +103,7 @@ def _judged(ds: Dataset, view, judged_children: list[str], parent: str) -> None:
     flags = setcheck.flagged(view)
     cal_m = setcheck.calendar(view)
     n_bad = int((cal_m["status"] != "balanced").sum())
+    st.markdown(WRAP_VALUE_CSS, unsafe_allow_html=True)
     k1, k2, k3 = st.columns(3)
     k1.metric(
         "Months out of balance",
@@ -116,7 +117,9 @@ def _judged(ds: Dataset, view, judged_children: list[str], parent: str) -> None:
         border=True,
         help=f"Godown-month accounts off by {setcheck.SERIOUS:.0%} / {setcheck.WATCH:.0%} of all sets issued so far.",
     )
-    k3.metric("Judged children", md(", ".join(short_item(view.names[c], 22) for c in judged_children)), border=True)
+    k3.container(key="wrapvalue_judged").metric(
+        "Judged children", md(", ".join(view.names[c] for c in judged_children)), border=True
+    )
 
     st.plotly_chart(charts.set_calendar(cal_m))
     st.caption(
@@ -124,13 +127,11 @@ def _judged(ds: Dataset, view, judged_children: list[str], parent: str) -> None:
         f"or more of all sets issued so far. Watch: {setcheck.WATCH:.0%} or more."
     )
 
-    child = st.selectbox(
-        "Child", judged_children, format_func=lambda c: short_item(view.names[c], 60), key=k("set_child")
-    )
+    child = st.selectbox("Child", judged_children, format_func=view.names.get, key=k("set_child"))
     st.plotly_chart(
         charts.set_account(
             view.account[view.account["child"] == child],
-            short_item(view.names[child], 28),
+            view.names[child],
             setcheck.WATCH,
             setcheck.SERIOUS,
             ledger.labels,
@@ -143,15 +144,15 @@ def _judged(ds: Dataset, view, judged_children: list[str], parent: str) -> None:
             {
                 "Month": flags["month"],
                 "Godown": flags["godown"].map(ledger.label),
-                "Child": flags["child_name"].map(lambda n: short_item(n, 34)),
+                "Child": flags["child_name"],
                 "Severity": flags["severity"],
                 "Off by": [f"{v:+.0%}" for v in flags["off"]],
                 "Why": flags["reason"],
             }
         )
-        st.dataframe(
-            shown, hide_index=True, height=320, column_config={"Why": st.column_config.TextColumn(width="large")}
-        )
+        shape = fit(shown, wrap={"Child": 240, "Why": 480})
+        rows_px = shape["row_height"]
+        st.dataframe(shown, hide_index=True, height=table_height(len(shown), rows_px, 420 if rows_px else 320), **shape)
         st.download_button(
             "Download the flags (CSV)",
             csv_bytes(shown),
@@ -171,26 +172,22 @@ def _judged(ds: Dataset, view, judged_children: list[str], parent: str) -> None:
     )
     snap = setcheck.stuck(view, pick)
     checked = [m for m in view.members if m == view.parent or (view.judged or {}).get(m)]
-    st.dataframe(
-        pd.DataFrame(
-            {
-                "Godown": snap["godown"].map(ledger.label),
-                "Sets that can be finished": [indian(v) for v in snap["sets_possible"]],
-                "Limited by": snap["limiting"].map(lambda m: short_item(view.names[m], 30)),
-                **{
-                    f"{short_item(view.names[m], 22)}: on hand ({view.units[m]})": [
-                        indian(v) for v in snap[f"have_{m}"]
-                    ]
-                    for m in checked
-                },
-                **{
-                    f"{short_item(view.names[m], 22)}: waiting": [indian(v) for v in snap[f"waiting_{m}"]]
-                    for m in checked
-                },
-            }
-        ),
-        hide_index=True,
+    have = {f"{short_item(view.names[m], 22)}: on hand ({view.units[m]})": m for m in checked}
+    waiting = {f"{short_item(view.names[m], 22)}: waiting": m for m in checked}
+    stuck = pd.DataFrame(
+        {
+            "Godown": snap["godown"].map(ledger.label),
+            "Sets that can be finished": [indian(v) for v in snap["sets_possible"]],
+            "Limited by": snap["limiting"].map(view.names.get),
+            **{col: [indian(v) for v in snap[f"have_{m}"]] for col, m in have.items()},
+            **{col: [indian(v) for v in snap[f"waiting_{m}"]] for col, m in waiting.items()},
+        }
     )
+    full_names = {  # the headers are short; hovering one shows the whole name
+        col: st.column_config.TextColumn(help=md(f"{view.names[m]} ({view.units[m]})"))
+        for col, m in {**have, **waiting}.items()
+    }
+    st.dataframe(stuck, hide_index=True, **fit(stuck, config=full_names))
     st.caption("'Waiting' is the stock of each member that cannot be used until the limiting one arrives.")
 
 
@@ -235,19 +232,17 @@ def _bakeoff(ds: Dataset) -> None:
         "parents (times the ratio the site had shown so far) was no worse than the child's own history, so Monday's "
         "list plans them from their sets, month by month, only while that holds."
     )
-    st.dataframe(
-        pd.DataFrame(
-            {
-                "Child": b["child_name"].map(lambda n: short_item(n, 40)),
-                "Unit": b["unit"],
-                "Its sets": b["parents"].map(lambda n: short_item(n, 50)),
-                "Error, own history": [f"{v:.0%}" for v in b["wape_item"]],
-                "Error, from its sets": [f"{v:.0%}" for v in b["wape_set"]],
-                "Plan from sets?": ["Yes" if a else "No" for a in b["adopt"]],
-            }
-        ),
-        hide_index=True,
+    bake = pd.DataFrame(
+        {
+            "Child": b["child_name"],
+            "Unit": b["unit"],
+            "Its sets": b["parents"],
+            "Error, own history": [f"{v:.0%}" for v in b["wape_item"]],
+            "Error, from its sets": [f"{v:.0%}" for v in b["wape_set"]],
+            "Plan from sets?": ["Yes" if a else "No" for a in b["adopt"]],
+        }
     )
+    st.dataframe(bake, hide_index=True, **fit(bake, wrap={"Child": 200, "Its sets": 400}))
     st.caption(
         "How: at every scored month, each way forecasts the lead time plus this month (what an order has to get "
         "right), from earlier months only; the ratio is learned as the child's use so far over its parents' use so far, "

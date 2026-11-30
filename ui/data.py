@@ -19,7 +19,7 @@ from core.fmt import month_label
 from core.safe import md
 
 from . import state
-from .common import XLSX
+from .common import XLSX, fit
 
 log = logging.getLogger("yardstick")
 NOT_USED = "not used"
@@ -107,7 +107,8 @@ def _formats() -> None:
         help="A filled-in example. Upload it back to see every step.",
     )
     with st.expander("What each table holds"):
-        st.dataframe(upload.guide(), hide_index=True)
+        guide = upload.guide()
+        st.dataframe(guide, hide_index=True, **fit(guide, wrap={"Table": 140, "What it holds": 400}))
 
 
 def _read(files) -> list[upload.Sheet]:

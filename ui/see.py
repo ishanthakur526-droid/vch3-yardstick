@@ -7,10 +7,10 @@ import streamlit as st
 
 from core import charts
 from core.dataset import Dataset
-from core.fmt import indian, month_label, short_item
+from core.fmt import indian, month_label
 from core.ledger import item_grid, item_site, ledger_table, overview, peak_idle
 from core.safe import csv_bytes, file_part, md
-from ui.common import ALL_GODOWNS, number_columns, tiles
+from ui.common import ALL_GODOWNS, fit, number_columns, tiles
 from ui.state import k
 
 
@@ -26,7 +26,7 @@ def render(ds: Dataset) -> None:
         "Item",
         codes,
         index=codes.index(default_code),
-        format_func=lambda c: f"{short_item(names[c])}  ·  {ledger.unit(c)}",
+        format_func=lambda c: f"{names[c]}  ·  {ledger.unit(c)}",
         key=k("see_item"),
     )
     places = [ALL_GODOWNS] + list(ledger.godowns)
@@ -43,7 +43,7 @@ def render(ds: Dataset) -> None:
 
     cover_text = f", about {cover:.0f} months of cover" if pd.notna(cover) and cover >= 1 else ""
     st.info(
-        f"**{md(short_item(names[code], 80))}.** At the peak ({month_label(peak_month)}), **{indian(peak)} {md(unit)}** "
+        f"**{md(names[code])}.** At the peak ({month_label(peak_month)}), **{indian(peak)} {md(unit)}** "
         f"were sitting idle ({indian(at_peak['godown_stock'])} in godowns, {indian(at_peak['with_contractors'])} with "
         f"contractors) while the site used **{indian(at_peak['used'])}** that month{cover_text}."
     )
@@ -73,7 +73,7 @@ def render(ds: Dataset) -> None:
     st.subheader("Month by month")
     godown = None if place == ALL_GODOWNS else place
     table = ledger_table(ledger, code, godown)
-    st.dataframe(table, hide_index=True, column_config=number_columns(table, dec), height=420)
+    st.dataframe(table, hide_index=True, height=420, **fit(table, config=number_columns(table, dec)))
     st.download_button(
         "Download this ledger (CSV)",
         csv_bytes(table),
@@ -85,7 +85,7 @@ def render(ds: Dataset) -> None:
     show = ov.sort_values("peak_idle", ascending=False)
     glance = pd.DataFrame(
         {
-            "Item": show["item"].map(short_item),
+            "Item": show["item"],
             "Unit": show["unit"],
             "Lead time (days)": show["lead_time_days"],
             "Arrived": [indian(v) for v in show["received"]],
@@ -96,4 +96,4 @@ def render(ds: Dataset) -> None:
             "Used in that month": [indian(v) for v in show["used_that_month"]],
         }
     )
-    st.dataframe(glance, hide_index=True)
+    st.dataframe(glance, hide_index=True, **fit(glance, wrap={"Item": 290}))

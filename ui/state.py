@@ -20,7 +20,6 @@ from core import ingest, levers, setplan, synth
 from core import sets as setcheck
 from core.bundle import BundleError, load_tables
 from core.dataset import Dataset, from_tables
-from core.fmt import short_item
 from core.planner import DEFAULT_COVER_WEEKS, Settings, counts, replay
 from core.safe import md
 
@@ -154,7 +153,7 @@ def run_all(
         rows.append(
             {
                 "code": code,
-                "item": short_item(ledger.item_name(code)),
+                "item": ledger.item_name(code),
                 "unit": r.unit,
                 "lead_days": int(ledger.lead_days(code)),
                 "avg_real": s["avg_real"],
