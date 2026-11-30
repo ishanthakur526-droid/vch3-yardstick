@@ -27,6 +27,9 @@ TAG = re.compile(r"<(?:img|a|script|iframe)[ >]", re.I)  # Plotly reads <a href>
 # Shown as plain text by Streamlit (dataframes, choice lists, typed values), so not Markdown
 PLAIN = {"ArrowNamedDataSet", "Arrow", "VegaLiteChart", "ArrowTable"}
 PLAIN_FIELDS = {("Selectbox", "options"), ("MultiSelect", "options"), ("TextInput", "value"), ("TextInput", "default")}
+# A table's column config (JSON) is keyed by column name, and the grid draws names, headers and labels as plain text;
+# only a column's help tooltip is Markdown, so that is what is checked.
+COLUMN_CONFIG = ("Dataframe", "columns")
 
 
 def hostile_raw() -> dict[str, pd.DataFrame]:
@@ -68,6 +71,12 @@ def markdown_strings(at: AppTest) -> list[tuple[str, str, str]]:
             return
         for field, value in msg.ListFields():
             if (kind, field.name) in PLAIN_FIELDS:
+                continue
+            if (kind, field.name) == COLUMN_CONFIG:
+                config = json.loads(value or "{}")
+                found.extend(
+                    (kind, "help", c["help"]) for c in config.values() if isinstance(c, dict) and c.get("help")
+                )
                 continue
             many = list(value) if field.is_repeated else [value]
             if field.type == field.TYPE_STRING:
