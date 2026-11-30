@@ -16,7 +16,7 @@ carries its history and is where all work continues.
 - **Branches:** work on `dev`, push often (CI runs ruff + pytest on Python 3.12 on every push). Fast-forward `main`
   only at the end of a green phase and tag it (`v1.1`, `v1.2`, ...). The Streamlit app deploys from `main`.
 - **Live app:** deployed by the owner from `main` on Streamlit Community Cloud. v2.0-rc was checked live on Mon 30 Nov:
-  every section, on both projects, at desktop and phone width. v2.0 was checked again after its redeploy. The address
+  every section, on both projects, at desktop and phone width. v2.0 was checked again after its redeploy, and v2.0.1 on Mon 30 Nov, ~23:00 IST (every screen on Kanpur: no name or reason cut, no chart text clipped, whole names in hovers, no errors). The address
   is not written here: for now it goes to Rohit only.
 - **Tests:** 253, all green locally (real-project tests included); the real-project tests skip in CI.
 - **What v2.0 is:** v2.0-rc, released unchanged. The code is the same; the README gained a versions list.
