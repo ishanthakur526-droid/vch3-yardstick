@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import textwrap
+
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -19,10 +21,20 @@ COLOR = {
     "short": "#ef4444",
 }
 _GRID = "rgba(128,128,128,0.22)"
+HOVER_NUMBER = ",.2~f"  # 30,295 rather than 30.295k; tonnes and km keep their decimals
 
 
 def _dates(months: pd.Series) -> pd.DatetimeIndex:
     return pd.to_datetime(months.astype(str) + "-01")
+
+
+def _wrapped(text: str, fits: int, width: int) -> str:
+    """Chart text from a name: as it is up to `fits` characters, else on lines of about `width` characters (a long
+    axis title would run off the chart)."""
+    if len(text) <= fits:
+        return chart_text(text)
+    lines = textwrap.wrap(text, width, break_long_words=False, break_on_hyphens=False)
+    return "<br>".join(chart_text(line) for line in lines)
 
 
 def _base(fig: go.Figure, height: int) -> go.Figure:
@@ -30,11 +42,12 @@ def _base(fig: go.Figure, height: int) -> go.Figure:
         height=height,
         margin=dict(l=8, r=8, t=72, b=8),
         hovermode="x unified",
+        hoverlabel=dict(namelength=-1),  # whole series names in the hover box (Plotly cuts them at 15 characters)
         legend=dict(orientation="h", yanchor="bottom", y=1.07, x=0),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
     )
-    fig.update_xaxes(gridcolor=_GRID, showline=False)
+    fig.update_xaxes(gridcolor=_GRID, showline=False, hoverformat="%b %Y")
     fig.update_yaxes(gridcolor=_GRID, zeroline=False)
     return fig
 
@@ -85,6 +98,7 @@ def stock_story(site: pd.DataFrame, unit: str) -> go.Figure:
         fig.add_trace(go.Bar(x=x, y=site[col], name=label, marker_color=COLOR[color]), row=2, col=1)
     fig.update_layout(barmode="group", bargap=0.2)
     fig.update_annotations(font_size=13, xanchor="left", x=0)
+    fig.update_yaxes(hoverformat=HOVER_NUMBER)
     return _base(fig, 600)
 
 
@@ -169,6 +183,7 @@ def replay_chart(monthly: pd.DataFrame, takeover: int, eval_start: int, unit: st
     )
     fig.update_layout(barmode="overlay", bargap=0.2)
     fig.update_annotations(font_size=13, selector=dict(xref="paper"))
+    fig.update_yaxes(hoverformat=HOVER_NUMBER)
     return _base(fig, 620)
 
 
@@ -186,7 +201,6 @@ def set_account(
     view_account: pd.DataFrame, child_name: str, watch: float, serious: float, labels: dict[str, str] | None = None
 ) -> go.Figure:
     """How far each godown's account for one child is off, as a share of every set issued so far."""
-    child_name = chart_text(child_name)
     labels = {g: chart_text(v) for g, v in (labels or {}).items()}
     fig = go.Figure()
     for place, sub in view_account.groupby("godown"):
@@ -197,7 +211,8 @@ def set_account(
     for level, color in ((watch, "rgba(245,158,11,0.9)"), (serious, "rgba(239,68,68,0.9)")):
         for sign in (1, -1):
             fig.add_hline(y=sign * level, line_dash="dot", line_color=color, line_width=1)
-    fig.update_yaxes(tickformat=".0%", title=f"{child_name}: ahead (+) or behind (−) the parents")
+    title = _wrapped(f"{child_name}: ahead (+) or behind (−) the parents", fits=46, width=30)
+    fig.update_yaxes(tickformat=".0%", title=title, automargin=True)
     return _base(fig, 340)
 
 
@@ -237,12 +252,21 @@ def lever_waterfall(rows: pd.DataFrame, unit: str, decimals: int = 0) -> go.Figu
     first = float(rows["avg_idle"].iloc[0])
     y = [first] + [float(v) for v in rows["change"].iloc[1:]]
     text = [indian(first, decimals)]
-    for change, level, ok, short in zip(
-        rows["change"].iloc[1:], rows["avg_idle"].iloc[1:], rows["counts"].iloc[1:], rows["shortage_pct"].iloc[1:]
+    hover = [f"<b>{chart_text(rows['label'].iloc[0])}</b><br>average idle stock {indian(first, decimals)} {unit}"]
+    for label, change, level, ok, short in zip(
+        rows["label"].iloc[1:],
+        rows["change"].iloc[1:],
+        rows["avg_idle"].iloc[1:],
+        rows["counts"].iloc[1:],
+        rows["shortage_pct"].iloc[1:],
     ):
         sign = "+" if change > 0 else "−"
         note = "" if ok else f"<br>{short:.1%} short:<br>does not count"
         text.append(f"{sign}{indian(abs(change), decimals)}<br>= {indian(level, decimals)}{note}")
+        hover.append(  # the whole step name, which the label under the bar shortens
+            f"<b>{chart_text(label)}</b><br>average idle stock {indian(level, decimals)} {unit} "
+            f"({sign}{indian(abs(change), decimals)})" + ("" if ok else f"<br>{short:.1%} short: does not count")
+        )
     fig = go.Figure(
         go.Waterfall(
             x=labels,
@@ -255,12 +279,13 @@ def lever_waterfall(rows: pd.DataFrame, unit: str, decimals: int = 0) -> go.Figu
             increasing=dict(marker=dict(color=COLOR["short"])),
             decreasing=dict(marker=dict(color=COLOR["used"])),
             totals=dict(marker=dict(color=COLOR["real"])),
-            hoverinfo="skip",
+            hovertext=hover,
+            hoverinfo="text",
         )
     )
     top = float(max(rows["avg_idle"].max(), first)) * 1.28
     fig.update_yaxes(range=[0, top], title=f"average idle stock ({unit})")
     fig.update_xaxes(tickangle=0)
     fig = _base(fig, 420)
-    fig.update_layout(margin=dict(l=8, r=8, t=16, b=8), showlegend=False, hovermode=False)
+    fig.update_layout(margin=dict(l=8, r=8, t=16, b=8), showlegend=False, hovermode="closest")
     return fig
