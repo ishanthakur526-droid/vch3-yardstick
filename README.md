@@ -2,7 +2,7 @@
 
 **What each stock decision on an EPC project was worth, and what procurement should do next Monday.**
 
-Lumino Industries brought a problem called "1,700 Poles" to Vibe Coders Hackathon 3 in Kolkata. A fixed supply plan kept sending material to a site that used far less, and the surplus sat idle in a yard. I built the first Yardstick solo in a day on their real Kanpur records, and it [finished in the top 10](https://calaiclub.com/vch3#:~:text=Ishan%20Thakur).
+Lumino Industries brought a problem called "1,700 Poles" to Vibe Coders Hackathon 3 in Kolkata. A fixed supply plan kept sending material to a site that used far less, and the surplus sat idle in a yard. I built the first Yardstick solo in under five hours on their real Kanpur records, and it [finished in the top 10](https://calaiclub.com/vch3#:~:text=Ishan%20Thakur).
 
 The judges' sharpest note was fair: an ERP report already shows where idle stock sits. So I rebuilt Yardstick around what an ERP can't tell you. What would each stock decision have been worth, and what should procurement do about it next Monday?
 
