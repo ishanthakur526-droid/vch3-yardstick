@@ -50,10 +50,10 @@ The build as judged is frozen on `main` (tag [`vch3-submission`](https://github.
 
 ```mermaid
 flowchart LR
-    A["ERP stores export<br/>any project"] --> B["Monthly ledger<br/>godowns + contractors"]
-    B --> C["Replay month by month<br/>sees only the past"]
-    C --> D["Score each decision<br/>idle stock vs shortage"]
-    D --> E["Monday's action pack<br/>transfers, orders, holds, BOM fixes"]
+    A["ERP export<br/>any project"] --> B["Monthly ledger<br/>godowns + contractors"]
+    B --> C["Replay<br/>sees only the past"]
+    C --> D["Score each decision<br/>idle vs shortage"]
+    D --> E["Monday's action pack<br/>move, order, hold"]
 ```
 
 - **A replay, not a report.** Yardstick rebuilds the project month by month from its stores records. Each month the planner sees only the months before it and decides what to order, hold or move between godowns.
