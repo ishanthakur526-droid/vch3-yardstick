@@ -28,7 +28,7 @@ SECTIONS = {
     "Requisition": [
         "Items needed",
         "To buy",
-        "Where Lumino's ratios and the site disagree",
+        "Where the master data's ratios and the site disagree",
         "Download the buy list (Excel)",
     ],
     "Match the sets": ["agree with what the site really used", "Some items only work as a set"],
